@@ -1,0 +1,11 @@
+name = "taskstream-landing"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[assets]
+directory = "."
+not_found_handling = "single-page-application"
+
+# Optional: set after API is live
+# [vars]
+# TASKSTREAM_API_URL = "https://YOUR-APP.azurewebsites.net"

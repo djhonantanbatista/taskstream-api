@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TaskStream API</title>
+    <meta
+      name="description"
+      content="API colaborativa de tarefas com SSE, JWT, audit log e deploy forever-free."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-0: #0c1210;
+        --bg-1: #14201a;
+        --ink: #e8f0ea;
+        --muted: #9bb0a3;
+        --accent: #3ecf8e;
+        --accent-ink: #062416;
+        --line: rgba(232, 240, 234, 0.12);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--ink);
+        font-family: 'IBM Plex Sans', sans-serif;
+        background:
+          radial-gradient(1200px 600px at 10% -10%, #1d3b2d 0%, transparent 55%),
+          radial-gradient(900px 500px at 100% 0%, #243528 0%, transparent 45%),
+          linear-gradient(160deg, var(--bg-0), var(--bg-1));
+      }
+
+      main {
+        min-height: 100vh;
+        display: grid;
+        align-content: center;
+        gap: 1.25rem;
+        padding: 2.5rem 1.5rem 3rem;
+        max-width: 720px;
+        margin: 0 auto;
+      }
+
+      .brand {
+        font-family: Fraunces, Georgia, serif;
+        font-size: clamp(2.8rem, 8vw, 4.5rem);
+        font-weight: 700;
+        letter-spacing: -0.03em;
+        line-height: 0.95;
+        margin: 0;
+      }
+
+      h1 {
+        margin: 0;
+        font-family: Fraunces, Georgia, serif;
+        font-size: clamp(1.35rem, 3.5vw, 1.85rem);
+        font-weight: 600;
+        line-height: 1.25;
+        max-width: 18ch;
+      }
+
+      p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1.05rem;
+        line-height: 1.55;
+        max-width: 42ch;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+      }
+
+      a {
+        text-decoration: none;
+        border-radius: 999px;
+        padding: 0.75rem 1.2rem;
+        font-weight: 600;
+        font-size: 0.95rem;
+      }
+
+      .primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+
+      .ghost {
+        color: var(--ink);
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.03);
+      }
+
+      .meta {
+        margin-top: 1.5rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--line);
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+
+      code {
+        color: var(--ink);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.85em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="brand">TaskStream</p>
+      <h1>O stream de tarefas, não só o CRUD.</h1>
+      <p>
+        NestJS API com projetos, JWT, SSE em tempo real, cache opcional e audit
+        log — pronta para demo pública em free tier forever.
+      </p>
+      <div class="actions">
+        <!-- Troque pela URL da sua API após o deploy -->
+        <a class="primary" href="/api" id="swagger">Abrir Swagger</a>
+        <a class="ghost" href="https://github.com/djhonantan/taskstream-api"
+          >Ver código</a
+        >
+      </div>
+      <p class="meta">
+        Demo: <code>demo@taskstream.dev</code> / <code>demo1234</code>
+        · Health: <a class="ghost" style="padding: 0.2rem 0.55rem" href="/health">/health</a>
+      </p>
+    </main>
+    <script>
+      // Se a landing estiver no Cloudflare Pages e a API em outro host,
+      // defina window.TASKSTREAM_API_URL antes ou edite abaixo:
+      const api = window.TASKSTREAM_API_URL || '';
+      if (api) {
+        document.getElementById('swagger').href = api.replace(/\/$/, '') + '/api';
+        document.querySelector('a[href="/health"]').href =
+          api.replace(/\/$/, '') + '/health';
+      }
+    </script>
+  </body>
+</html>
