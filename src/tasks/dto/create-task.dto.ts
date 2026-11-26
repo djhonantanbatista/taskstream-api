@@ -1,6 +1,13 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
+import {
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+} from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TaskStatus } from '../task.enum';
+import { TaskPriority } from '../task-priority.enum';
 
 export class CreateTaskDto {
   @ApiProperty({
@@ -19,6 +26,13 @@ export class CreateTaskDto {
   @IsOptional()
   description?: string;
 
+  @ApiProperty({
+    example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890',
+    description: 'Project UUID',
+  })
+  @IsUUID()
+  projectId: string;
+
   @ApiPropertyOptional({
     enum: TaskStatus,
     example: TaskStatus.PENDING,
@@ -27,4 +41,13 @@ export class CreateTaskDto {
   @IsEnum(TaskStatus)
   @IsOptional()
   status?: TaskStatus;
+
+  @ApiPropertyOptional({
+    enum: TaskPriority,
+    example: TaskPriority.MEDIUM,
+    description: 'Priority (defaults to medium)',
+  })
+  @IsEnum(TaskPriority)
+  @IsOptional()
+  priority?: TaskPriority;
 }

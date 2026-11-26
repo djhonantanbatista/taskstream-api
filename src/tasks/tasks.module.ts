@@ -3,16 +3,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { TasksService } from './tasks.service';
 import { TasksController } from './tasks.controller';
 import { Task } from './task.entity';
-import { RedisModule } from '../redis/redis.module';
 import { EventsModule } from '../events/events.module';
+import { ProjectsModule } from '../projects/projects.module';
 
 @Module({
-    imports: [
-        TypeOrmModule.forFeature([Task]),
-        RedisModule,
-        EventsModule,
-    ],
-    controllers: [TasksController],
-    providers: [TasksService],
+  imports: [TypeOrmModule.forFeature([Task]), EventsModule, ProjectsModule],
+  controllers: [TasksController],
+  providers: [TasksService],
+  exports: [TasksService],
 })
-export class TasksModule { }
+export class TasksModule {}
