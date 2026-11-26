@@ -2,57 +2,68 @@
 
 > **[Read in English](README.md)**
 
-API RESTful para gerenciamento de tarefas construída com **NestJS**, com eventos em tempo real via **SSE (Server-Sent Events)**, cache com **Redis**, persistência em **PostgreSQL** e **audit log** automático de toda alteração nos dados.
+API colaborativa de tarefas com **stream de eventos em tempo real (SSE)**, **projetos multi-usuário**, **JWT**, cache Redis (opcional) e **audit log** automático — pensada para rodar em **free tier forever** e brilhar no portfólio.
+
+Não é só um CRUD de todos: o diferencial é o **stream** (SSE + auditoria) com padrões de produção.
 
 ---
 
 ## Índice
 
+- [Por que TaskStream](#por-que-taskstream)
 - [Funcionalidades](#funcionalidades)
-- [Stack Tecnológica](#stack-tecnológica)
+- [Stack](#stack)
 - [Arquitetura](#arquitetura)
-- [Como Começar](#como-começar)
-  - [Pré-requisitos](#pré-requisitos)
-  - [Variáveis de Ambiente](#variáveis-de-ambiente)
-  - [Rodando com Docker](#rodando-com-docker)
-  - [Rodando Localmente](#rodando-localmente)
-- [Endpoints da API](#endpoints-da-api)
-- [Eventos em Tempo Real (SSE)](#eventos-em-tempo-real-sse)
-- [Audit Log](#audit-log)
-- [Testes](#testes)
-- [Estrutura do Projeto](#estrutura-do-projeto)
+- [Como começar](#como-começar)
+- [Conta demo](#conta-demo)
+- [Endpoints](#endpoints)
+- [Deploy free forever](#deploy-free-forever)
+- [Roadmap](#roadmap)
 - [Licença](#licença)
+
+---
+
+## Por que TaskStream
+
+| Problema comum | Como o TaskStream responde |
+|----------------|----------------------------|
+| Todo API genérica | Projetos + ownership + prioridades |
+| Sem tempo real | SSE (`GET /tasks/events`) |
+| Sem rastreio | Audit log automático via TypeORM subscriber |
+| Deploy caro | Neon + cache in-memory + Azure F1 / Docker |
+| Difícil de demonstrar | Seed `demo@taskstream.dev` + Swagger |
+
+Detalhes de produto e próximos passos: [ROADMAP.md](./ROADMAP.md).
 
 ---
 
 ## Funcionalidades
 
-- **CRUD** completo de tarefas (Criar, Listar, Atualizar, Remover)
-- **Notificações em tempo real** via Server-Sent Events (SSE)
-- **Cache com Redis** com invalidação automática (TTL de 30s)
-- **Audit log automático** — cada insert, update e delete é rastreado
-- **Swagger/OpenAPI** — documentação interativa
-- **Validação de entrada** com class-validator (whitelist + transform)
-- **UUID** como chave primária
-- **TypeORM** com migrations (sem `synchronize: true`)
-- **Docker multi-stage** com usuário não-root
-- **Porta configurável** via variável de ambiente `PORT`
+- **Auth JWT** — register/login, `GET /auth/me`, registro pode ser desligado em produção
+- **Projects** — workspaces por usuário
+- **Tasks** — CRUD com prioridade, filtros, busca e paginação
+- **SSE** — `task_created` / `task_updated` / `task_deleted`
+- **Cache** — Redis ou fallback in-memory (`CACHE_ENABLED=false`)
+- **Audit logs** — escrita automática + `GET /audit-logs`
+- **Health** — `/health` e `/health/live`
+- **Hardening** — Helmet, CORS, rate limit, ValidationPipe
+- **Swagger** — `/api`
+- **Docker** multi-stage + Compose
+- **CI** — GitHub Actions
 
 ---
 
-## Stack Tecnológica
+## Stack
 
-| Camada         | Tecnologia              |
-| -------------- | ----------------------- |
-| Runtime        | Node.js ≥ 20            |
-| Framework      | NestJS 11               |
-| Linguagem      | TypeScript 5            |
-| Banco de Dados | PostgreSQL 17           |
-| ORM            | TypeORM 0.3             |
-| Cache          | Redis 7 (via ioredis)   |
-| Documentação   | Swagger / OpenAPI 3     |
-| Container      | Docker + Docker Compose |
-| Testes         | Jest + Supertest        |
+| Camada | Tecnologia |
+|--------|------------|
+| Runtime | Node.js ≥ 20 |
+| Framework | NestJS 11 |
+| DB | PostgreSQL 17 (Neon-ready via `DATABASE_URL`) |
+| ORM | TypeORM 0.3 + migrations |
+| Cache | Redis 7 **ou** memória |
+| Auth | JWT (passport) |
+| Docs | Swagger / OpenAPI 3 |
 
 ---
 
@@ -60,86 +71,54 @@ API RESTful para gerenciamento de tarefas construída com **NestJS**, com evento
 
 ```mermaid
 flowchart LR
-    Client(["Cliente<br/>(HTTP / SSE)"])
+    Client(["Cliente HTTP / SSE"])
 
-    subgraph Docker Compose
-        API["NestJS API"]
-        PG[("PostgreSQL")]
-        RD[("Redis<br/>Cache")]
-        AL["Audit Logs<br/>(TypeORM Subscriber)"]
+    subgraph TaskStream
+      API["NestJS API"]
+      Auth["JWT Auth"]
+      Proj["Projects"]
+      Tasks["Tasks"]
+      SSE["Events SSE"]
+      Audit["Audit Subscriber"]
+      Cache["Redis ou Memory"]
     end
 
-    Client -- "Requisições HTTP<br/>(CRUD)" --> API
-    API -- "Stream SSE<br/>(eventos em tempo real)" --> Client
-    API -- "salvar / consultar" --> PG
-    API <-- "leitura / escrita cache<br/>(TTL 30s)" --> RD
-    API -. "log automático<br/>(insert, update, delete)" .-> AL
-    AL -- "escrita" --> PG
+    PG[("PostgreSQL / Neon")]
+
+    Client --> Auth
+    Client --> Proj
+    Client --> Tasks
+    Client --> SSE
+    Auth --> PG
+    Proj --> PG
+    Tasks --> PG
+    Tasks --> Cache
+    Tasks --> SSE
+    Audit --> PG
 ```
-
-**Fluxo da requisição:**
-
-1. **Cliente** envia requisições HTTP (CRUD) ou conecta via SSE para eventos em tempo real
-2. **GET /tasks** → verifica o cache no **Redis** primeiro; se não encontrar, consulta o **PostgreSQL** e armazena no cache (TTL de 30s)
-3. **POST / PATCH / DELETE** → persiste no **PostgreSQL**, invalida o cache Redis e emite um evento SSE
-4. **TypeORM Subscriber** → registra automaticamente cada insert, update e delete na tabela `audit_logs`
-5. **Stream SSE** → todos os clientes conectados recebem eventos `task_created`, `task_updated` ou `task_deleted` em tempo real
 
 ---
 
-## Como Começar
+## Como começar
 
 ### Pré-requisitos
 
-- **Docker** e **Docker Compose** (recomendado)
-- Ou: **Node.js ≥ 20**, **PostgreSQL 17**, **Redis 7**
-
-### Variáveis de Ambiente
-
-Copie o arquivo de exemplo e ajuste conforme necessário:
+- Docker + Compose **ou** Node ≥ 20 + Postgres 17 (+ Redis opcional)
 
 ```bash
 cp .env.example .env
-```
-
-| Variável         | Padrão           | Descrição              |
-| ---------------- | ---------------- | ---------------------- |
-| `PORT`           | `3000`           | Porta da aplicação     |
-| `NODE_ENV`       | `development`    | Modo do ambiente       |
-| `DB_HOST`        | `postgres`       | Host do PostgreSQL     |
-| `DB_PORT`        | `5432`           | Porta do PostgreSQL    |
-| `DB_USER`        | `postgres`       | Usuário do PostgreSQL  |
-| `DB_PASSWORD`    | `postgres`       | Senha do PostgreSQL    |
-| `DB_NAME`        | `tasksdb`        | Nome do banco de dados |
-| `REDIS_HOST`     | `redis`          | Host do Redis          |
-| `REDIS_PORT`     | `6379`           | Porta do Redis         |
-| `REDIS_PASSWORD` | `redis_password` | Senha do Redis         |
-
-### Rodando com Docker
-
-```bash
-# Subir todos os serviços (app + postgres + redis)
 docker compose up --build -d
-
-# Verificar logs
-docker compose logs -f app
-
-# Parar tudo
-docker compose down
 ```
 
-A API estará disponível em **http://localhost:{PORT}** (padrão `3000`) e a documentação Swagger em **http://localhost:{PORT}/api**. A porta é controlada pela variável de ambiente `PORT`.
+- API: http://localhost:3000  
+- Swagger: http://localhost:3000/api  
+- Health: http://localhost:3000/health
 
-### Rodando Localmente
+### Local sem Docker (app)
 
 ```bash
-# Instalar dependências
 npm install
-
-# Certifique-se de que PostgreSQL e Redis estão rodando localmente
-# Atualize o .env com DB_HOST=localhost e REDIS_HOST=localhost
-
-# Rodar migrations e iniciar em modo dev
+# Ajuste DB_HOST=localhost (e CACHE_ENABLED=false se não tiver Redis)
 npm run build
 npm run migration:run
 npm run start:dev
@@ -147,144 +126,88 @@ npm run start:dev
 
 ---
 
-## Endpoints da API
+## Conta demo
 
-| Método   | Endpoint        | Descrição                           |
-| -------- | --------------- | ----------------------------------- |
-| `POST`   | `/tasks`        | Criar uma nova tarefa               |
-| `GET`    | `/tasks`        | Listar todas as tarefas (cache 30s) |
-| `GET`    | `/tasks/:id`    | Buscar tarefa por UUID              |
-| `PATCH`  | `/tasks/:id`    | Atualizar uma tarefa                |
-| `DELETE` | `/tasks/:id`    | Remover uma tarefa                  |
-| `GET`    | `/tasks/events` | Stream SSE — eventos em tempo real  |
+Com `SEED_DEMO=true` (padrão), no boot:
 
-### Criar Tarefa
+| Campo | Valor |
+|-------|-------|
+| Email | `demo@taskstream.dev` |
+| Senha | `demo1234` |
 
 ```bash
-curl -X POST http://localhost:3000/tasks \
-  -H "Content-Type: application/json" \
-  -d '{"title": "Implementar página de login", "description": "Criar login com email e senha"}'
+# Login
+curl -s -X POST http://localhost:3000/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"demo@taskstream.dev","password":"demo1234"}'
 ```
 
-### Atualizar Tarefa
+Use o `accessToken` como `Authorization: Bearer <token>`.
 
-```bash
-curl -X PATCH http://localhost:3000/tasks/<uuid> \
-  -H "Content-Type: application/json" \
-  -d '{"status": "in_progress"}'
-```
-
-### Remover Tarefa
-
-```bash
-curl -X DELETE http://localhost:3000/tasks/<uuid>
-```
-
-### Status das Tarefas
-
-| Status       | Valor         |
-| ------------ | ------------- |
-| Pendente     | `pending`     |
-| Em Progresso | `in_progress` |
-| Concluída    | `done`        |
-
-> Documentação interativa completa disponível em **http://localhost:3000/api** (Swagger UI).
+Em demos públicas: `ALLOW_REGISTER=false` e troque `DEMO_PASSWORD`.
 
 ---
 
-## Eventos em Tempo Real (SSE)
+## Endpoints
 
-Conecte-se ao stream SSE para receber notificações em tempo real:
+| Método | Rota | Auth | Descrição |
+|--------|------|------|-----------|
+| `GET` | `/health` | público | readiness (DB) |
+| `GET` | `/health/live` | público | liveness |
+| `POST` | `/auth/register` | público* | criar usuário |
+| `POST` | `/auth/login` | público | JWT |
+| `GET` | `/auth/me` | JWT | perfil |
+| `CRUD` | `/projects` | JWT | workspaces |
+| `CRUD` | `/tasks` | JWT | tarefas (filtros/paginação no GET) |
+| `GET` | `/tasks/events` | público | SSE |
+| `GET` | `/audit-logs` | JWT | histórico |
+
+\*Pode ser bloqueado com `ALLOW_REGISTER=false`.
+
+### Exemplo rápido
 
 ```bash
-curl -N http://localhost:3000/tasks/events
+TOKEN=... # do login
+
+curl -X POST http://localhost:3000/projects \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Meu Board","description":"Portfolio"}'
+
+curl "http://localhost:3000/tasks?status=pending&limit=10" \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
-Eventos emitidos:
-
-| Evento         | Gatilho                 |
-| -------------- | ----------------------- |
-| `task_created` | Uma tarefa é criada     |
-| `task_updated` | Uma tarefa é atualizada |
-| `task_deleted` | Uma tarefa é removida   |
-
-Cada evento contém o objeto completo da tarefa (ou `{ id }` para remoções).
+Status: `pending` | `in_progress` | `done`  
+Prioridade: `low` | `medium` | `high`
 
 ---
 
-## Audit Log
+## Deploy free forever
 
-Toda mutação em entidades rastreadas é automaticamente registrada na tabela `audit_logs` por meio de um **TypeORM Entity Subscriber**. Nenhum código manual é necessário nos services.
+Receita completa: **[DEPLOY.md](./DEPLOY.md)**
 
-| Coluna          | Descrição                                   |
-| --------------- | ------------------------------------------- |
-| `id`            | UUID do audit log                           |
-| `event`         | `insert`, `update`, `soft_remove`, `remove` |
-| `entity_id`     | UUID da entidade afetada                    |
-| `entity_name`   | Nome da classe da entidade (ex: `Task`)     |
-| `entity_before` | Snapshot JSON antes da alteração            |
-| `entity_after`  | Snapshot JSON depois da alteração           |
-| `created_at`    | Timestamp do registro de auditoria          |
+Resumo: **Neon** (Postgres) + `CACHE_ENABLED=false` + **Azure App Service F1** (ou VM always-free) + landing no **Cloudflare Pages**.
+
+Evite RDS/EC2 “free tier” de 12 meses para o demo público do portfólio.
 
 ---
 
 ## Testes
 
 ```bash
-# Testes unitários
 npm run test
-
-# Modo watch
-npm run test:watch
-
-# Relatório de cobertura
 npm run test:cov
 ```
 
 ---
 
-## Estrutura do Projeto
+## Roadmap
 
-```
-src/
-├── main.ts                          # Bootstrap + setup do Swagger
-├── app.module.ts                    # Módulo raiz
-├── config/
-│   └── typeorm.ts                   # Configuração do DataSource TypeORM
-├── database/
-│   └── database.module.ts           # Registra o subscriber de auditoria
-├── tasks/
-│   ├── task.entity.ts               # Entidade Task
-│   ├── task.enum.ts                 # Enum TaskStatus
-│   ├── tasks.controller.ts          # Controller REST + SSE
-│   ├── tasks.service.ts             # Lógica de negócio
-│   ├── tasks.module.ts              # Módulo Tasks
-│   └── dto/
-│       ├── create-task.dto.ts       # DTO de criação
-│       └── update-task.dto.ts       # DTO de atualização (parcial)
-├── audit-log/
-│   ├── audit-log.entity.ts          # Entidade AuditLog
-│   ├── audit-log.service.ts         # Persistência de auditoria
-│   └── audit-log.module.ts          # Módulo AuditLog
-├── events/
-│   ├── events.interface.ts          # Tipo TaskEvent
-│   ├── events.service.ts            # Hub SSE em memória
-│   └── events.module.ts             # Módulo Events
-├── redis/
-│   ├── redis.service.ts             # Wrapper Redis get/set/del
-│   └── redis.module.ts              # Módulo Redis
-├── shared/
-│   ├── entity/
-│   │   └── base.entity.ts           # Entidade base abstrata (id, timestamps)
-│   └── subscriber/
-│       └── entity-audit.subscriber.ts # Subscriber TypeORM para audit logs
-└── migrations/
-    ├── ...-CreateTasks.ts
-    └── ...-CreateAuditLogs.ts
-```
+Ver [ROADMAP.md](./ROADMAP.md) — membros de projeto, canais SSE autenticados, webhooks, UI estática no Cloudflare Pages, etc.
 
 ---
 
 ## Licença
 
-Este projeto está licenciado sob a [Licença MIT](LICENSE).
+[MIT](LICENSE) — Copyright 2026 Djhonantan Parreira
